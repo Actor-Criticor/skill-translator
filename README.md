@@ -75,30 +75,50 @@ python <skill>/scripts/env_check.py --install-deps
 
 ## 二、最短上手路径
 
+把待翻译 PDF 放进任意工作目录（例如 `D:\Desktop\DSH_work\Translator`），然后：
+
 ```powershell
-# 0) 自检
-python <skill>/scripts/env_check.py --work mywork
+# 0) 建工作目录：<名字>/ 由「你给的名字 → PDF 文件名 → 论文标题」决定，PDF 自动移进去
+python <skill>/scripts/scaffold.py init "论文.pdf"
+#    → 打印工作目录绝对路径；下面用它替换 <work>
+#    想指定名字：--name "我的论文"
 
-# 1) 提取：图 / 表 / 公式 / 可翻译源文
-python <skill>/scripts/extract.py "论文.pdf" --out mywork --keep-source
+# 1) 自检
+python <skill>/scripts/env_check.py --work "<work>"
 
-# 2) 看 figures/ 里的 fig1~n.png 对不对；看 tables/ 走的是三线表还是截图
+# 2) 提取：图 / 表 / 公式 / 可翻译源文
+python <skill>/scripts/extract.py "<work>/论文.pdf" --out "<work>" --keep-source
 
-# 3) 公式：渲染 + 生成"原文↔渲染"对照图 + 符号守恒校验
-python <skill>/scripts/equations.py render --work mywork
-python <skill>/scripts/equations.py status  --work mywork
+# 3) 看 extracted/figures/ 里的 fig1~n.png 对不对；看 tables/ 走的是三线表还是截图
+
+# 4) 公式：渲染 + 生成"原文↔渲染"对照图 + 符号守恒校验
+python <skill>/scripts/equations.py render --work "<work>"
+python <skill>/scripts/equations.py status  --work "<work>"
 #    逐条比对 eqNN_cmp.png（或 eqNN_orig.png），改 draft/eqNN.tex 后重渲，再确认：
-python <skill>/scripts/equations.py render  --work mywork --only eq03
-python <skill>/scripts/equations.py confirm eq03 --work mywork --note "与原图逐符号一致"
+python <skill>/scripts/equations.py render  --work "<work>" --only eq03
+python <skill>/scripts/equations.py confirm eq03 --work "<work>" --note "与原图逐符号一致"
 
-# 4) 写中文译稿 mywork/paper/paper.md（格式见 SKILL.md 第四节 / 下面示例）
+# 5) 写中文译稿 <work>/paper/paper.md（格式见 SKILL.md 第四节 / 下面示例）
 
-# 5) 编译中文版 PDF（首次自动探测可用字体集）
-python <skill>/scripts/build.py --work mywork
+# 6) 编译中文版 PDF（首次自动探测可用字体集）
+python <skill>/scripts/build.py --work "<work>"
 
-# 6) 质检（13 项门禁，FAIL 必须清零）
-python <skill>/scripts/verify.py --work mywork
+# 7) 质检（13 项门禁，FAIL 必须清零）
+python <skill>/scripts/verify.py --work "<work>"
+
+# 8) 归档：译文 PDF 复制到顶层，其余过程文件全部进 <work>/存档/
+python <skill>/scripts/scaffold.py finish --work "<work>"
 ```
+
+收尾后 `<work>/` 里只剩三样：
+
+```
+<父目录>/<名字>/
+├── 论文.pdf              ← 原 PDF
+├── 论文中文版.pdf        ← 译文
+└── 存档/                 ← 译稿、LaTeX、图、公式草稿、质检报告、日志…（全部过程文件）
+```
+
 
 ## 三、译稿样例（`mywork/paper/paper.md`）
 
@@ -140,16 +160,21 @@ keywords: PDF 转 LaTeX；双栏版面；回归测试
 
 ## 四、产物
 
+归档（`scaffold.py finish`）之后，`<名字>/` 下只有两个 PDF 和一个存档目录：
+
 | 文件 | 说明 |
 |---|---|
-| `paper/paper.pdf` | **主交付**：中文版 PDF |
-| `paper/paper.tex` | 可继续编辑的 LaTeX 源（改版式改 `references/preamble-zh.tex`） |
-| `paper/质检报告.md` | 13 项质检结果与处理指引 |
-| `extracted/figures/fig1~n.png` | 按原文顺序命名的插图 |
-| `extracted/tables/tableNN.tex` \| `.png` | 重排的三线表（或截图兜底） |
-| `extracted/equations/draft/eqNN.tex` | 每条行间公式的 LaTeX 代码（复核确认版） |
-| `extracted/equations/eqNN_orig.png` \| `eqNN_cmp.png` | 公式原文截图与对照图 |
-| `extracted/source/source.md` | 可翻译源文（含占位符） |
+| `<原文件名>.pdf` | 原 PDF（init 时移入） |
+| `<原文件名>中文版.pdf` | **主交付**：中文版 PDF |
+| `存档/paper/paper.tex` | 可继续编辑的 LaTeX 源（改版式改 `references/preamble-zh.tex`） |
+| `存档/paper/质检报告.md` | 13 项质检结果与处理指引 |
+| `存档/extracted/figures/fig1~n.png` | 按原文顺序命名的插图 |
+| `存档/extracted/tables/tableNN.tex` \| `.png` | 重排的三线表（或截图兜底） |
+| `存档/extracted/equations/draft/eqNN.tex` | 每条行间公式的 LaTeX 代码（复核确认版） |
+| `存档/extracted/equations/eqNN_orig.png` \| `eqNN_cmp.png` | 公式原文截图与对照图 |
+| `存档/extracted/source/source.md` | 可翻译源文（含占位符） |
+
+> 归档前这些文件都在 `<名字>/` 下（不带 `存档/` 前缀），`finish` 会整体搬进去。
 
 ## 五、自测
 
@@ -157,7 +182,7 @@ keywords: PDF 转 LaTeX；双栏版面；回归测试
 python <skill>/tests/selftest.py
 ```
 用附带的 `tests/sample_en.pdf`（三页双栏英文样张，含 8 条编号公式、2 图、1 表、6 条文献）
-跑完整流程并做 43 项断言（提取计数、公式渲染与确认、编译、中文渲染、数字一致性…）。
+跑完整流程并做 47 项断言（提取计数、公式渲染与确认、编译、中文渲染、数字一致性…）。
 **改动任何脚本后都应重跑**，应全部通过。
 
 ## 六、已知限制（务必如实告知使用者）
@@ -174,7 +199,7 @@ python <skill>/tests/selftest.py
    核实后用 `paper/verify-allowlist.txt` 登记并写明理由即可。
 7. **路径处理不依赖 `Path.resolve()`**：目标环境（Windows + Anaconda Python 3.9）上
    `Path("x").resolve()` 对不存在的路径会返回相对路径，脚本统一改用 `scripts/p2zpaths.abs_path()`。
-8. **平台验证范围**：Windows 上完整实跑通过（43 项自测）；macOS / Linux **未真机验证**——
+8. **平台验证范围**：Windows 上完整实跑通过（47 项自测）；macOS / Linux **未真机验证**——
    字体探测分支（Songti / Noto / Fandol）只做过静态检查与在本机用 Fandol 字体集实跑，
    首次在别的系统上使用请先跑 `scripts/env_check.py`。
 
@@ -188,6 +213,7 @@ skill-translator/
 ├── LICENSE                      MIT
 ├── install.py                   安装到用户级 skills 目录
 ├── scripts/
+│   ├── scaffold.py              建工作目录（init）/ 收尾归档（finish）
 │   ├── env_check.py             环境自检 + 安装指引
 │   ├── extract.py               PDF → 图/表/公式/源文
 │   ├── equations.py             公式渲染 / 对照 / 确认 / 状态
@@ -195,6 +221,7 @@ skill-translator/
 │   ├── verify.py                13 项质检门禁
 │   ├── p2zlib.py                版面/文本/公式分析库
 │   ├── mathmap.py               Unicode ↔ LaTeX 符号表
+│   ├── p2zpaths.py              绝对路径封装
 │   └── p2zconsole.py            控制台输出编码统一
 ├── references/
 │   ├── translation-rules.md     学术翻译规范（翻译前必读）
@@ -203,5 +230,5 @@ skill-translator/
 └── tests/
     ├── sample_en.tex/.pdf       英文回归样张
     ├── fixture_zh.md            中文译稿样例（自测用）
-    └── selftest.py              端到端自测（43 项断言）
+    └── selftest.py              端到端自测（47 项断言）
 ```

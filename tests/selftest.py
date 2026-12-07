@@ -11,6 +11,7 @@
   6. build         用 tests/fixture_zh.md 作为译稿编译出中文 PDF
   7. verify        跑质检门禁（数字一致性/漏译/公式复核/字体嵌入…）
   8. 断言           中文 PDF 生成、含中文、图被引用、无占位符残留
+  9. scaffold       init 建目录/移入 PDF/标题兜底，finish 收尾归档目录契约
 
 用法：
     python tests/selftest.py            # 全流程
@@ -274,7 +275,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     check("没有未定义引用", not rep.get("undefined"), f"undefined={rep.get('undefined')}")
 
     print("=" * 72)
-    print("步骤 7/8  质检门禁")
+    print("步骤 7/9  质检门禁")
     print("=" * 72)
     rc, out = run([str(SCRIPTS / "verify.py"), "--work", str(WORK)])
     vr = WORK / "paper" / "verify-report.json"
@@ -294,7 +295,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     check("质检报告已生成", (WORK / "paper" / "质检报告.md").exists())
 
     print("=" * 72)
-    print("步骤 8/8  产物断言")
+    print("步骤 8/9  产物断言")
     print("=" * 72)
     pdf = WORK / "paper" / "paper.pdf"
     check("中文版 PDF 存在且非空", pdf.exists() and pdf.stat().st_size > 10000,
@@ -319,6 +320,48 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
           f"残留 {len(re.findall(r'.(?:EQ|FIG|TABLE)', tex))}")
     check("公式使用原有编号（\\tag 保留原编号）", tex.count("\\tag{") >= 7,
           f"tag 数 {tex.count(chr(92) + 'tag{')}")
+
+    print("=" * 72)
+    print("步骤 9/9  目录契约（scaffold init / finish）")
+    print("=" * 72)
+    scaf = HERE / "_scaffold"
+    if scaf.exists():
+        shutil.rmtree(scaf)
+    scaf.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(str(SAMPLE), str(scaf / "paper.pdf"))       # 无意义文件名 → 应回退到论文标题
+    rc, out = run([str(SCRIPTS / "scaffold.py"), "init", str(scaf / "paper.pdf"), "--json"], quiet=True)
+    work_dir: Optional[Path] = None
+    for line in out.splitlines():
+        line = line.strip()
+        if line.startswith("{") and '"work"' in line:
+            try:
+                work_dir = Path(json.loads(line)["work"])
+            except Exception:
+                pass
+    check("scaffold init 建出目录并移入 PDF",
+          work_dir is not None and work_dir.is_dir() and (work_dir / "paper.pdf").is_file(),
+          str(work_dir))
+    check("文件名为 paper.pdf 时目录名回退为论文标题",
+          work_dir is not None and work_dir.name.lower() != "paper" and len(work_dir.name) > 3,
+          work_dir.name if work_dir is not None else "")
+    if work_dir is not None:
+        (work_dir / "paper").mkdir(exist_ok=True)
+        shutil.copy2(str(pdf), str(work_dir / "paper" / "paper.pdf"))
+        (work_dir / "extracted").mkdir(exist_ok=True)
+        (work_dir / "extracted" / "note.txt").write_text("x", encoding="utf-8")
+        rc2, out2 = run([str(SCRIPTS / "scaffold.py"), "finish", "--work", str(work_dir)],
+                        quiet=True)
+        top = sorted(p.name for p in work_dir.iterdir())
+        check("finish 后顶层只剩 原PDF + 译文PDF + 存档",
+              rc2 == 0 and len(top) == 3 and "存档" in top,
+              f"顶层={top}")
+        arch = work_dir / "存档"
+        inner = sorted(p.name for p in arch.iterdir()) if arch.is_dir() else []
+        check("finish 把过程文件移入 存档/（含 meta 与 extracted/paper）",
+              {"paper", "extracted", ".translator-meta.json"}.issubset(set(inner)),
+              f"存档={inner}")
+        shutil.rmtree(work_dir, ignore_errors=True)
+    shutil.rmtree(scaf, ignore_errors=True)
 
     print("=" * 72)
     print(f"自测结果：通过 {len(PASS)} 项，失败 {len(FAIL)} 项")

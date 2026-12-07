@@ -17,33 +17,30 @@ Python 依赖清单见技能目录内的 `requirements.txt`（只有一个第三
 若用户要求完全离线（或断网环境），正确做法是：脚本照常跑出 `extracted/source/source.md`，
 由用户自己提供中文译文，你只负责按契约写进 `paper/paper.md`，再 `build.py` + `verify.py`。不要声称"不联网也能完成翻译"。
 
-## 一、交付物契约（先建目录，再干活）
+## 一、目录契约（先建目录，再干活）
+
+用户把待翻译 PDF 放在一个工作目录里（例如 `D:\Desktop\DSH_work\Translator`）。
+**开工第一步永远是 `scaffold.py init`**：它建一个以「用户给这份文件起的名字」命名的子文件夹
+（没给就用 PDF 文件名；文件名无意义则用论文标题），把 PDF 移进去，之后**一切都在该子文件夹内进行**。
+
+最终形态（`scaffold.py finish` 执行后，`<名字>` 下只剩两样 PDF + 一个存档目录）：
 
 ```
-<work>/                                 工作目录（默认 translator-work，可用 --out 指定）
-├── source/source.pdf                   源 PDF 副本（--keep-source）
-├── extracted/                          提取产物（机器生成，勿手改结构）
-│   ├── source/source.md                可翻译源文：含 # 标题、$行内公式$、⟦EQ01⟧/⟦TABLE01⟧ 占位符
-│   ├── source/sections.json            章节树（漏译核对用）
-│   ├── figures/fig1.png ... figN.png   按原文顺序命名的插图 + figures-manifest.md
-│   ├── tables/table01.tex | table01.png + tables.json + tables-manifest.md
-│   ├── equations/eqNN_orig.png         行间公式原文截图（**比对的唯一权威**）
-│   ├── equations/draft/eqNN.tex        自动还原的 LaTeX 草稿（人工修订对象）
-│   ├── equations/eqNN_cmp.png          原文 ↔ 渲染 并排对照图
-│   ├── equations/status.json           复核状态（含符号守恒校验结果）
-│   ├── equations/skip-list.txt         登记跳过的公式（一行为一条，须写理由）
-│   ├── equations/equations.md          公式清单（编号/置信度/疑点）
-│   └── manifest.json                   提取统计与告警汇总
-└── paper/                              交付目录
-    ├── paper.md                        **中文译稿**（你写的，格式见第四节）
-    ├── paper.tex  paper.pdf            build.py 生成
-    ├── fontset.tex  fontset-choice.json 字体集探测结果
-    ├── build.log  build-report.json    编译日志与结构化报告
-    ├── 质检报告.md  verify-report.json  verify.py 产出
-    └── verify-allowlist.txt            允许的差异（须写理由）
+<父目录>/<名字>/                       ← scaffold init 创建（名字依据见 init 输出）
+├── <原文件名>.pdf                     原 PDF（init 移入）
+├── <原文件名>中文版.pdf               译文（finish 从 paper/paper.pdf 复制）
+└── 存档/                              除上面两个 PDF 以外的一切过程文件
+    ├── paper/                         译稿与 LaTeX：paper.md/.tex、fontset.tex、build.log、
+    │                                  质检报告.md、verify-report.json、glossary.md …
+    ├── extracted/                     图 fig1~n.png、表、公式截图/草稿、source.md
+    ├── source/                        源 PDF 副本（仅 --keep-source 时）
+    └── .translator-meta.json          本次运行元信息（源文件名、时间、命名依据）
 ```
 
-## 二、六步流程（一步都不许跳）
+干活期间（finish 之前）中间产物直接落在 `<名字>/` 下：`extracted/`、`paper/`、`source/`。
+收尾时由 `finish` 统一搬进 `存档/`，**不需要手工挪任何文件**。
+
+## 二、流程（一步都不许跳）
 
 ### 步骤 0 · 环境自检
 ```
@@ -57,15 +54,24 @@ python <skill>/scripts/env_check.py --work <work> [--install-deps]
 > ② 全工作域用 —— `python <skill>/install.py`（→ `C:\Users\<你>\.dsh\skills\skill-translator`）；
 > ③ 全工作域但**本地只留一份** —— `python <skill>/install.py --link`（建目录联接指向源，改完即生效）。
 > 用 ② 时改过源之后要 `python <skill>/install.py --force`（以及 `--target "<工作区>\.dsh\skills"`）同步副本。
-> 改动过脚本后必须重跑 `python <skill>/tests/selftest.py`（43 项断言应全绿），它自带英文样张与中文译稿样例。
+> 改动过脚本后必须重跑 `python <skill>/tests/selftest.py`（47 项断言应全绿），它自带英文样张与中文译稿样例。
 
-### 步骤 1 · 提取
+### 步骤 1 · 建工作目录并移入 PDF（不许跳过）
+```
+python <skill>/scripts/scaffold.py init "<待翻译>.pdf" [--name "<用户给的名字>"] [--base "<父目录>"]
+```
+- **命名规则**：用户明确给了名字就用它 → 否则用 PDF 文件名（去扩展名）→ 文件名无意义（`1.pdf`、`paper.pdf`、`论文.pdf`、`未命名`…）时用**论文标题**（元数据 title → 首页最大字号那行）→ 还不行用 `未命名论文`。
+- 脚本会把 PDF 移进新目录，并打印该目录的**绝对路径**；之后所有命令的 `--out` / `--work` 都用这个路径（等价于在该目录内干活）。
+- 目录已存在且非空时脚本会拒绝——换 `--name`，不要一份目录塞两个任务。
+- 用户给的是一个文件夹、里面有多份 PDF 时：**先问清楚这次翻哪一份**，不要自作主张挑。
+
+### 步骤 2 · 提取
 ```
 python <skill>/scripts/extract.py <英文论文.pdf> --out <work> [--dpi 400] [--pages 1-5,8] [--keep-source]
 ```
 脚本会打印「图/表/公式/章节/行内公式」计数与**需要人工处理的清单**。看输出，不要只看退出码。
 
-### 步骤 2 · 图表人工核对（必做）
+### 步骤 3 · 图表人工核对（必做）
 - 打开 `extracted/figures/fig1.png … figN.png` 逐张看：**有没有切掉一半、有没有把正文切进来、有没有把两幅图并成一张**。
   `figures-manifest.md` 里若出现「疑似定位到同一幅图」「定位重复」「未找到图形元素」等备注，**必须人工处理**
   （`fig1` 与 `fig2` 的 PNG 内容不允许相同）。不对就按 `references/extraction-rules.md` 的手工修法处理
@@ -73,7 +79,7 @@ python <skill>/scripts/extract.py <英文论文.pdf> --out <work> [--dpi 400] [-
 - 表格看 `tables-manifest.md`：`LaTeX 三线表` 说明结构重排成功（打开 `tableNN.tex` 抽查数值是否错列/漏行）；`截图` 说明走了兜底，需人工确认裁剪范围。
 - **`fig1~n` 的编号必须与原文图号一致**（原文 Figure 1 就是 fig1）。若脚本编号与原图号错位，以原图号为准人工改名，并在报告中说明。
 
-### 步骤 3 · 公式复核（本技能的核心质量环节，**不可省略、不可批量假装通过**）
+### 步骤 4 · 公式复核（本技能的核心质量环节，**不可省略、不可批量假装通过**）
 ```
 python <skill>/scripts/equations.py render --work <work>     # 渲染 + 生成 eqNN_cmp.png + 符号守恒校验
 python <skill>/scripts/equations.py status --work <work>     # 看还有哪些待处理
@@ -93,7 +99,7 @@ python <skill>/scripts/equations.py confirm eqNN --work <work> --note "与原图
 - 同一个公式在栏末被页眉/跨页打断：以 `eqNN_orig.png` 为准人工补全。
 - 原文本身无编号的展示式：草稿照常复核，`build.py` 会输出 `\[...\]`。
 
-### 步骤 4 · 学术翻译（你亲自翻译，不用机器翻译 API）
+### 步骤 5 · 学术翻译（你亲自翻译，不用机器翻译 API）
 1. **先通读** `references/translation-rules.md`（学术翻译规范：术语一致、文体、数字与单位、图表题注、引用体例、不翻译清单、常见错误对照表）——按它逐条执行。
 2. 以 `extracted/source/source.md` 为唯一底稿，**逐节翻译**（不要整篇一把梭，容易漏段）。边译边维护术语表 `paper/glossary.md`（英文 → 中文，一术语一译名，全篇一致）。
 3. 占位符与公式**原样保留**：`$...$`（行内公式）与 `⟦EQnn⟧`/`⟦FIGnn⟧`/`⟦TABLEnn⟧` 一律照抄，不要翻译、不要改写、不要丢。
@@ -103,7 +109,7 @@ python <skill>/scripts/equations.py confirm eqNN --work <work> --note "与原图
    译文里也不要用"如图所示"糊过去，要说清画面内容。
 6. 拿不准的地方标 `【译注：…】`，并把该条汇总进最终报告；**禁止编造**原文没有的数据、结论、文献。
 
-### 步骤 5 · 写译稿并编译
+### 步骤 6 · 写译稿并编译
 把译文写成 `<work>/paper/paper.md`（格式见第四节），然后：
 ```
 python <skill>/scripts/build.py --work <work>            # 首次会自动探测可用字体集（真实编译探针）
@@ -111,25 +117,34 @@ python <skill>/scripts/build.py --work <work> --fontset fandol   # 需要时强�
 ```
 脚本会打印编译是否成功、页数、缺字形、未定义引用、Overfull 数量。**出现 `! ` 错误、缺字形、未定义引用，必须修到干净**。
 
-### 步骤 6 · 质检与交付
+### 步骤 7 · 质检
 ```
 python <skill>/scripts/verify.py --work <work>
 ```
 看 13 项门禁（见第五节）。任何 **FAIL 必须清零** 才可交付；WARN 要么修掉、要么在报告里逐条解释。
 `paper/verify-allowlist.txt` 用于登记**确认无误的差异**（每行一个：`-数字`＝源文独有、`+数字`＝译文独有、其它行＝允许的英文片段），**每一条都必须能说出理由**（例如"原 PDF 把上标排在基数之后，源文侧数字被切碎"）。禁止用它掩盖真实漏译。
 
-最后向用户交付：`paper/paper.pdf`（主交付）、`paper/paper.tex`、`extracted/figures/fig*.png`、`extracted/equations/draft/*.tex`、`paper/质检报告.md`，以及一份**翻译说明**（见第六节）。
+### 步骤 8 · 归档收尾（必须做，且必须是最后一步）
+```
+python <skill>/scripts/scaffold.py finish --work <work>
+```
+- 把 `paper/paper.pdf` 复制成 `<名字>/<原文件名>中文版.pdf`；
+- 建 `<名字>/存档/`，把 **除「原 PDF」「译文 PDF」「存档/」以外的所有东西**（`paper/`、`extracted/`、`source/`、`.translator-meta.json`，以及 DSH 自己产生的任何文件）整体移进去；
+- 执行完 `<名字>/` 下只剩 `原文件.pdf`、`原文件中文版.pdf`、`存档/` 三项。
+- 归档后再向用户交付并写翻译说明；**不要**把翻译说明之类的新文件写回 `<名字>/` 根下（要放就放 `存档/`）。
+- 用户若要求"过程文件也给我留着"，指的就是 `存档/` 里的东西，直接指路即可。
 
 ## 三、脚本速查
 
 | 脚本 | 作用 | 关键参数 |
 |---|---|---|
+| `scripts/scaffold.py` | 建工作目录（init）/ 收尾归档（finish） | `init <pdf> [--name] [--base]`、`finish --work` |
 | `scripts/env_check.py` | 环境自检 + 安装指引 | `--install-deps`、`--json`、`--work` |
 | `scripts/extract.py` | PDF → 图/表/公式/源文 | `--out`、`--dpi`（默认 400）、`--pages`、`--no-tables`、`--keep-source` |
 | `scripts/equations.py` | 公式渲染/对照/确认/状态 | `render [--only eq03] [--dpi]`、`confirm eq03 --note`、`status` |
 | `scripts/build.py` | 译稿 MD → LaTeX → PDF | `--md`、`--tex`、`--fontset`、`--reprobe`、`--passes` |
 | `scripts/verify.py` | 质检门禁（13 项） | `--work`；退出码 0＝通过 |
-| `tests/selftest.py` | 端到端回归自测（43 项断言） | `python tests/selftest.py`（含样张 PDF） |
+| `tests/selftest.py` | 端到端回归自测（47 项断言） | `python tests/selftest.py`（含样张 PDF） |
 | `scripts/p2zlib.py` `mathmap.py` | 版面/公式分析库与符号表（勿轻易改，改后跑 selftest） | — |
 | `scripts/p2zpaths.py` `p2zconsole.py` | 绝对路径与输出编码（勿改回 `Path.resolve()`） | — |
 | `install.py` | 装到用户级 skills 目录（任意目录可用） | `--target`、`--force`、`--dry-run` |
@@ -233,6 +248,7 @@ translation_note: 翻译说明（可选，会印在首页）
 
 ## 八、交付前自查（逐条勾）
 
+- [ ] `scaffold.py init` 已执行：目录名依据正确（用户命名 → 文件名 → 论文标题），PDF 已移入，全程在 `<名字>/` 内
 - [ ] 环境自检通过；`extract.py` 的"需要人工处理"清单已逐条落实
 - [ ] `fig1~n` 与原文图号一致、无切歪、无缺失；表格数值与原文逐一抽查过
 - [ ] `equations.py status` 显示：待处理 0、渲染失败 0（跳过项均写了理由）
@@ -241,11 +257,12 @@ translation_note: 翻译说明（可选，会印在首页）
 - [ ] `build.py` 编译干净（无 `!` 错误、无缺字形、无未定义引用）
 - [ ] `verify.py` FAIL 0；WARN 已修或在报告里解释
 - [ ] `paper/质检报告.md` 已生成；存疑清单与 allowlist 里每条都有理由
-- [ ] 交付物清单齐备：`paper.pdf`、`paper.tex`、`fig*.png`、`draft/*.tex`、质检报告、翻译说明
+- [ ] **`scaffold.py finish` 已执行**：`<名字>/` 下只剩 `原文件.pdf`、`原文件中文版.pdf`、`存档/`
+- [ ] 交付说明讲清：两个 PDF 在哪、过程文件（图/公式/译稿/报告）在 `存档/` 里的哪个子目录
 
 ## 九、参考文档（按需读）
 
 - `references/translation-rules.md` —— **翻译前必读**：学术翻译规范、不翻译清单、常见错误对照表、交付前自检清单
 - `references/extraction-rules.md` —— 提取原理、识别规则、人工复核清单、脚本调试入口
 - `references/preamble-zh.tex` —— 中文版 LaTeX 模板（字体由 `fontset.tex` 注入；改版式改这里）
-- `../tests/selftest.py` + `tests/sample_en.pdf` —— 端到端回归自测；改动脚本后必须重跑（43 项断言应全绿）
+- `../tests/selftest.py` + `tests/sample_en.pdf` —— 端到端回归自测；改动脚本后必须重跑（47 项断言应全绿）
