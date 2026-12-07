@@ -40,9 +40,14 @@ python <skill>/install.py --target "D:\my\skills"   # 装到自定义 skills 根
 ### 方式 B：只在某个工作区用
 把技能目录放到该项目的 `<项目>/.dsh/skills/skill-translator/` 即可，DSH 自动发现。
 
-> **维护约定**：把技能目录当作*源*（在这里改脚本、跑 `tests/selftest.py`），
-> 改完执行一次 `python install.py --force` 把改动部署到用户级目录。
+> **维护约定**：本仓库目录就是**唯一的源**（在这里改脚本、跑 `tests/selftest.py`）。
+> 改完从源目录执行安装脚本，把改动同步到两个部署副本：
+> ```powershell
+> python install.py --target "<工作区>\.dsh\skills" --force   # 项目级副本（本工作区用）
+> python install.py --force                                   # 用户级副本（全工作域用）
+> ```
 > 同一工作区若同时存在项目级与用户级两份，**项目级会遮蔽用户级**（内容相同则无影响）。
+> 两份部署副本都不含 `.git`、`__pycache__`、`tests/_*` 等仓库内容，可直接整包拷走使用。
 
 ### 依赖
 ```powershell

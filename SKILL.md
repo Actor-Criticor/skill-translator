@@ -51,9 +51,10 @@ python <skill>/scripts/env_check.py --work <work> [--install-deps]
 必须全部通过（Python、PyMuPDF、xelatex、ctex、中文字体）。
 缺 PyMuPDF 就 `--install-deps`；缺 TeX 就按脚本打印的分平台指引装 TeX Live。**环境不过不要硬往下走。**
 
-> **部署**：本技能既可以只放在某项目的 `.dsh/skills/` 下，也可以装到用户级目录
-> `python <skill>/install.py`（→ `C:\Users\<你>\.dsh\skills\skill-translator`），
-> 后者让**任意工作目录**的会话都能调用；改过源之后用 `python <skill>/install.py --force` 同步。
+> **部署**：技能文件夹本身即**源**（自包含，可整包拷走）。两种用法：
+> ① 只给某项目用 —— 放到该项目 `.dsh/skills/skill-translator/`；
+> ② 全工作域用 —— `python <skill>/install.py`（→ `C:\Users\<你>\.dsh\skills\skill-translator`）。
+> 改过源之后用 `python <skill>/install.py --force`（以及 `--target "<工作区>\.dsh\skills"`）同步两份部署副本。
 > 改动过脚本后必须重跑 `python <skill>/tests/selftest.py`（43 项断言应全绿），它自带英文样张与中文译稿样例。
 
 ### 步骤 1 · 提取
