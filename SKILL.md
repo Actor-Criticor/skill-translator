@@ -2,6 +2,7 @@
 name: skill-translator
 description: 把英文期刊论文 PDF 转成中文版 LaTeX/PDF 的端到端技能——用 PyMuPDF 做版面分析（单栏/双栏、阅读顺序、页眉页脚剔除），把插图按原文顺序裁成 figures/fig1~n.png、把表格重排为 LaTeX 三线表（失败则截图兜底）、把行间公式裁出原图并还原成 LaTeX 草稿；随后按学术规范逐节翻译（术语一致、数字与引用原样、参考文献与图内英文不译），再编译成带中文字体的 PDF（字体集自动探测：Windows 宋体/黑体、macOS Songti、Linux Noto、TeX Live 自带 Fandol 兜底，无需 pandoc）。**公式精准是硬要求**：每条公式都要经「原图 ↔ 重排渲染」对照 + 符号守恒机器校验，逐条 confirm 才能交付；verify.py 再用数字一致性、引用、图表、漏译、字体嵌入等 13 项门禁卡住交付。
 whenToUse: 当用户给出英文期刊/会议论文 PDF 并要求「翻译成中文」「做成中文版 PDF/LaTeX」「把论文里的图截出来命名 fig1~n」「公式转成 LaTeX 代码」，或要求复现/精读一篇外文论文并产出可编译中文版时使用。典型触发语：「把这个英文 PDF 转成中文版」「论文翻译 + 公式还原」「帮我把这篇 paper 翻成中文并排版」「图片按 fig1~n 截出来」。
+disable-model-invocation: true   # 按需加载：只在用户显式 /skill-translator（或点名要求）时使用，模型不自动发起
 ---
 
 # 英文期刊 PDF → 中文版 LaTeX/PDF（skill-translator）
