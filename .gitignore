@@ -1,4 +1,4 @@
-﻿# Python
+# Python
 __pycache__/
 *.py[cod]
 .pytest_cache/
@@ -8,6 +8,7 @@ __pycache__/
 translator-work/
 *-work/
 fontset-choice.json
+tests/_*/
 
 # LaTeX 中间产物（样张 .pdf/.png 保留）
 *.aux

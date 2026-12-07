@@ -1,0 +1,24 @@
+# skill-translator 运行时依赖
+# ------------------------------------------------------------------
+# 安装：
+#   python -m pip install -r requirements.txt
+#
+# 只有一个第三方 Python 库；其余全部是标准库。
+# 排版引擎 xelatex/ctex 不属于 pip 依赖，需另装 TeX（见下）。
+# ------------------------------------------------------------------
+
+# PDF 版面分析、图片裁剪、文本抽取（唯一必需的第三方库）
+PyMuPDF>=1.22
+
+# ------------------------------------------------------------------
+# 非 pip 依赖（系统级）：
+#   * TeX 发行版：必须含 xelatex + ctex + 中文字体
+#       Windows/macOS : TeX Live（推荐）或 MiKTeX
+#       Debian/Ubuntu : sudo apt install texlive-xetex texlive-lang-chinese texlive-latex-extra
+#       Fedora        : sudo dnf install texlive-xetex texlive-collection-langchinese
+#   * 中文字体：Windows/macOS 系统自带；
+#       Linux: sudo apt install fonts-noto-cjk
+#     若都没有，TeX Live 自带的 Fandol 字体可兜底（scripts/build.py 会自动探测）。
+#
+# 自检：python scripts/env_check.py --work translator-work
+# ------------------------------------------------------------------

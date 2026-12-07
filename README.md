@@ -46,8 +46,11 @@ python <skill>/install.py --target "D:\my\skills"   # 装到自定义 skills 根
 
 ### 依赖
 ```powershell
+python -m pip install -r requirements.txt   # 只有一个库：PyMuPDF
 python <skill>/scripts/env_check.py --install-deps
 ```
+完整清单见 [requirements.txt](requirements.txt)（含 TeX/中文字体等非 pip 依赖的安装说明）。
+
 脚本会检查并给出分平台指引：
 - **Python + PyMuPDF**：`python -m pip install pymupdf`
 - **TeX**：Windows/macOS 装 TeX Live（或 MiKTeX）；Debian/Ubuntu `sudo apt install texlive-xetex texlive-lang-chinese texlive-latex-extra`；
@@ -156,6 +159,9 @@ python <skill>/tests/selftest.py
    核实后用 `paper/verify-allowlist.txt` 登记并写明理由即可。
 7. **路径处理不依赖 `Path.resolve()`**：目标环境（Windows + Anaconda Python 3.9）上
    `Path("x").resolve()` 对不存在的路径会返回相对路径，脚本统一改用 `scripts/p2zpaths.abs_path()`。
+8. **平台验证范围**：Windows 上完整实跑通过（43 项自测）；macOS / Linux **未真机验证**——
+   字体探测分支（Songti / Noto / Fandol）只做过静态检查与在本机用 Fandol 字体集实跑，
+   首次在别的系统上使用请先跑 `scripts/env_check.py`。
 
 ## 七、目录结构
 
@@ -163,6 +169,8 @@ python <skill>/tests/selftest.py
 skill-translator/
 ├── SKILL.md                     技能主文档：流程、契约、红线、自查清单
 ├── README.md                    本文件（安装与上手）
+├── requirements.txt             运行时依赖（仅 PyMuPDF + 非 pip 依赖说明）
+├── LICENSE                      MIT
 ├── install.py                   安装到用户级 skills 目录
 ├── scripts/
 │   ├── env_check.py             环境自检 + 安装指引
