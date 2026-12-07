@@ -40,14 +40,24 @@ python <skill>/install.py --target "D:\my\skills"   # 装到自定义 skills 根
 ### 方式 B：只在某个工作区用
 把技能目录放到该项目的 `<项目>/.dsh/skills/skill-translator/` 即可，DSH 自动发现。
 
-> **维护约定**：本仓库目录就是**唯一的源**（在这里改脚本、跑 `tests/selftest.py`）。
-> 改完从源目录执行安装脚本，把改动同步到两个部署副本：
-> ```powershell
-> python install.py --target "<工作区>\.dsh\skills" --force   # 项目级副本（本工作区用）
-> python install.py --force                                   # 用户级副本（全工作域用）
-> ```
-> 同一工作区若同时存在项目级与用户级两份，**项目级会遮蔽用户级**（内容相同则无影响）。
-> 两份部署副本都不含 `.git`、`__pycache__`、`tests/_*` 等仓库内容，可直接整包拷走使用。
+### 方式 C：单副本 + 目录联接（**本地只留一份文件**，推荐长期使用）
+不想维护多份拷贝、也不想每次改完再同步，就让全局入口指向源目录：
+```powershell
+python install.py --link      # 在 ~/.dsh/skills/skill-translator 建 junction -> 本目录
+```
+- **物理上只有源目录这一份**，改完立即生效，不用再 `--force` 同步任何东西；
+- Windows 用 junction（`mklink /J`，无需管理员权限），其他平台退化为 symlink；
+- DSH 照常能发现：技能扫描对「符号链接→目录」会 stat 跟随，按普通技能目录处理；
+- 想改回实体副本：先用 `rmdir`（或资源管理器）删掉那个联接，再 `python install.py --force`。
+
+> **维护约定**
+> - **单副本模式**（方式 C）：本仓库目录即唯一源，改完只需 `git commit` + `git push`，
+>   不存在的"部署副本"也没有漂移风险。
+> - **副本模式**（方式 A/B）：改完从源目录执行
+>   `python install.py --target "<工作区>\.dsh\skills" --force` 与 `python install.py --force`，
+>   两份副本都不含 `.git`、`__pycache__`、`tests/_*`，可整包拷走。
+> - 两种模式都不要手改部署副本：`--force` 会覆盖，`--link` 模式下改的其实就是源。
+> - 同一工作区若同时存在项目级与用户级两份，**项目级会遮蔽用户级**。
 
 ### 依赖
 ```powershell

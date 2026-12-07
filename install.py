@@ -18,6 +18,7 @@ from __future__ import annotations
 import argparse
 import os
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 from typing import Optional, Sequence
@@ -33,6 +34,38 @@ KEEP_LOGS = {"build_sample.log"}
 def default_root() -> Path:
     home = Path(os.environ.get("DSH_HOME") or (Path.home() / ".dsh"))
     return home / "skills"
+
+
+def is_link_dir(path: Path) -> bool:
+    """判断 path 是否为「指向别处的目录联接/符号链接」。
+
+    为什么不用 `Path.is_symlink()`：Windows 的目录联接（junction）在 Python 3.9 上
+    不算 symlink，但 `realpath` 会解析到真实位置，所以比较 realpath 与 abspath 最可靠。
+    这个判断很要紧——对链接执行 `shutil.rmtree` 会**顺着链接删掉源目录的内容**。
+    """
+    try:
+        return os.path.realpath(str(path)) != os.path.abspath(str(path))
+    except OSError:
+        return False
+
+
+def make_link(dest: Path) -> bool:
+    """在 dest 建立指向源目录的联接（Windows 用 junction，无需管理员；其他平台用 symlink）。"""
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        if os.name == "nt":
+            rc = subprocess.run(["cmd", "/c", "mklink", "/J", str(dest), str(HERE)],
+                                stdout=subprocess.DEVNULL,
+                                stderr=subprocess.DEVNULL).returncode
+            if rc != 0:
+                raise OSError(f"mklink /J 返回 {rc}")
+        else:
+            os.symlink(str(HERE), str(dest), target_is_directory=True)
+        return True
+    except Exception as e:                                   # noqa: BLE001
+        print(f"[x] 建立联接失败：{e}", file=sys.stderr)
+        print(f'    可手动执行：mklink /J "{dest}" "{HERE}"', file=sys.stderr)
+        return False
 
 
 def ignore(dirpath: str, names):
@@ -59,6 +92,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     ap.add_argument("--target", default="", help="skills 根目录（默认 ~/.dsh/skills）")
     ap.add_argument("--force", action="store_true", help="覆盖已存在的安装")
     ap.add_argument("--dry-run", action="store_true", help="只显示计划，不实际复制")
+    ap.add_argument("--link", action="store_true",
+                    help="单副本模式：建目录联接指向源目录，不复制（Windows 用 junction，无需管理员）")
     args = ap.parse_args(argv)
 
     root = Path(args.target).expanduser() if args.target else default_root()
@@ -69,6 +104,20 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     if not (HERE / "SKILL.md").exists():
         print("[x] 源目录里没有 SKILL.md，安装包不完整。", file=sys.stderr)
         return 2
+    if dest.exists() and is_link_dir(dest):
+        print(f"[=] 目标是指向别处的目录联接（单副本模式）：{dest}")
+        print(f"    -> {os.path.realpath(str(dest))}")
+        print("    无需复制：源目录的改动会直接生效。若要改回实体副本，先删掉该联接再跑 --force。")
+        return 0
+    if args.link:
+        if dest.exists():
+            print(f"[x] 目标已存在：{dest}\n    先删除它再建联接。", file=sys.stderr)
+            return 2
+        if not make_link(dest):
+            return 2
+        print(f"[v] 已建立目录联接：{dest} -> {HERE}")
+        print("    之后在任意目录都能调用；改源目录即生效，无需重新部署。")
+        return 0
     if dest.exists() and not args.force:
         print(f"[x] 目标已存在：{dest}\n    用 --force 覆盖，或先手动删除。", file=sys.stderr)
         return 2

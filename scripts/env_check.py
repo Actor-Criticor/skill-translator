@@ -276,8 +276,10 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             print("  * " + h["fonts"])
         if not ok_wr:
             print("  * 换一个有写权限的工作目录（--work 指定）。")
-    print("\n说明：本工具链只依赖 Python + PyMuPDF（解析）与 xelatex + ctex（排版），"
-          "不需要 pandoc、不需要联网、不需要任何商业翻译 API。")
+    print("\n说明：脚本侧只依赖 Python + PyMuPDF（解析）与 xelatex + ctex（排版），"
+          "不需要 pandoc、不调用任何商业翻译 API、不发起网络请求。")
+    print("      翻译这一步由调用本技能的模型完成（云端模型即需联网）；"
+          "若要完全离线，请自行提供译文，脚本侧照常编译与质检。")
     return 0 if required_ok else 1
 
 
